@@ -7,8 +7,10 @@ import ExamSetup from './pages/ExamSetup.jsx';
 import ExamRunner from './pages/ExamRunner.jsx';
 import Result from './pages/Result.jsx';
 import Progress from './pages/Progress.jsx';
+import ThemeToggle from './components/ThemeToggle.jsx';
+import { ThemeProvider } from './theme.js';
 
-export default function App() {
+function Shell() {
   const { pathname } = useLocation();
 
   // The exam runner takes over the whole window, like the real thing.
@@ -27,6 +29,7 @@ export default function App() {
             <NavLink to="/upload">Upload PDF</NavLink>
             <NavLink to="/progress">My Progress</NavLink>
           </nav>
+          <ThemeToggle />
         </header>
       )}
 
@@ -53,5 +56,13 @@ export default function App() {
         />
       </Routes>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <Shell />
+    </ThemeProvider>
   );
 }

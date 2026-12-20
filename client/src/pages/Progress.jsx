@@ -5,10 +5,12 @@ import {
   BarChart, Bar,
 } from 'recharts';
 import { api } from '../api.js';
+import { useChartTheme } from '../theme.js';
 
 export default function Progress() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const chart = useChartTheme();
 
   useEffect(() => {
     api.progress().then(setData).catch((err) => setError(err.message));
@@ -63,17 +65,17 @@ export default function Progress() {
         <div style={{ height: 300 }}>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={timeline} margin={{ top: 10, right: 12, left: -18, bottom: 4 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e7ecf2" />
-              <XAxis dataKey="index" tick={{ fontSize: 11 }} />
-              <YAxis tick={{ fontSize: 11 }} unit="%" domain={[0, 100]} />
+              <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} />
+              <XAxis dataKey="index" tick={{ fontSize: 11, fill: chart.axis }} />
+              <YAxis tick={{ fontSize: 11, fill: chart.axis }} unit="%" domain={[0, 100]} />
               <Tooltip
-                contentStyle={{ borderRadius: 8, border: '1px solid #dde3ea', fontSize: 13 }}
+                contentStyle={chart.tooltipStyle}
                 labelFormatter={(i) => timeline[i - 1]?.examTitle || `Attempt ${i}`}
               />
               <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Line type="monotone" dataKey="percentage" name="Score %" stroke="#1f5fd0" strokeWidth={2.2} dot={{ r: 3.5 }} />
-              <Line type="monotone" dataKey="accuracy" name="Accuracy %" stroke="#16864c" strokeWidth={2.2} dot={{ r: 3.5 }} />
-              <Line type="monotone" dataKey="attemptRate" name="Attempted %" stroke="#a66400" strokeWidth={1.8} strokeDasharray="4 3" dot={false} />
+              <Line type="monotone" dataKey="percentage" name="Score %" stroke={chart.primary} strokeWidth={2.2} dot={{ r: 3.5 }} />
+              <Line type="monotone" dataKey="accuracy" name="Accuracy %" stroke={chart.green} strokeWidth={2.2} dot={{ r: 3.5 }} />
+              <Line type="monotone" dataKey="attemptRate" name="Attempted %" stroke={chart.amber} strokeWidth={1.8} strokeDasharray="4 3" dot={false} />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -86,19 +88,19 @@ export default function Progress() {
           <div style={{ height: 250 }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={sections} layout="vertical" margin={{ top: 4, right: 14, left: 8, bottom: 4 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e7ecf2" horizontal={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} horizontal={false} />
                 <XAxis
                   type="number"
                   domain={[Math.min(0, ...sections.map((x) => x.avgScoreRate)), 100]}
                   unit="%"
-                  tick={{ fontSize: 11 }}
+                  tick={{ fontSize: 11, fill: chart.axis }}
                 />
                 <YAxis
-                  type="category" dataKey="name" width={130} tick={{ fontSize: 11 }}
+                  type="category" dataKey="name" width={130} tick={{ fontSize: 11, fill: chart.axis }}
                   tickFormatter={(v) => (v.length > 20 ? `${v.slice(0, 19)}…` : v)}
                 />
-                <Tooltip contentStyle={{ borderRadius: 8, border: '1px solid #dde3ea', fontSize: 13 }} />
-                <Bar dataKey="avgScoreRate" name="Marks earned %" fill="#1f5fd0" radius={[0, 4, 4, 0]} />
+                <Tooltip contentStyle={chart.tooltipStyle} />
+                <Bar dataKey="avgScoreRate" name="Marks earned %" fill={chart.primary} radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

@@ -1,0 +1,22 @@
+{
+  "name": "mock-test-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Upload a question paper and sit it as a timed mock test, with a full analysis afterwards.",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "npm install --prefix server --omit=dev && npm install --prefix client --include=dev && npm run build --prefix client",
+    "build:api": "npm install --prefix server --omit=dev",
+    "build:client": "npm install --prefix client --include=dev && npm run build --prefix client",
+    "start": "node server/src/index.js",
+    "dev:server": "npm run dev --prefix server",
+    "dev:client": "npm run dev --prefix client",
+    "test:e2e": "npm run test:e2e --prefix server --",
+    "test:text": "npm run test:text --prefix server",
+    "test:prod": "npm run test:prod --prefix server",
+    "test:cors": "npm run test:cors --prefix server",
+    "demo": "npm run demo --prefix server --"
+  }
+}

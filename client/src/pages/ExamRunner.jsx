@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api, formatClock } from '../api.js';
+import ThemeToggle from '../components/ThemeToggle.jsx';
 
 const LEGEND = [
   { cls: '', label: 'Not visited' },
@@ -345,6 +346,7 @@ export default function ExamRunner() {
         <div className="exam-title">{data.exam?.title}</div>
         <div className="spacer" />
         {savedAt && <span className="faint small">Saved {savedAt.toLocaleTimeString()}</span>}
+        <ThemeToggle compact />
         <div className={`exam-clock ${clockClass}`}>
           {isSectional ? 'Section ' : 'Time left '}
           {formatClock(remaining)}
@@ -427,20 +429,22 @@ export default function ExamRunner() {
             </button>
             <button className="btn" onClick={markAndNext}>Mark for Review &amp; Next</button>
             <div className="spacer" />
-            <button
-              className="btn btn-ghost"
-              onClick={() => goTo(currentIdx - 1)}
-              disabled={currentIdx === 0 || !config.allowBackNavigation}
-            >
-              ← Previous
-            </button>
-            <button
-              className="btn btn-ghost"
-              onClick={() => goTo(currentIdx + 1)}
-              disabled={currentIdx >= questions.length - 1}
-            >
-              Next →
-            </button>
+            <div className="exam-nav">
+              <button
+                className="btn btn-ghost"
+                onClick={() => goTo(currentIdx - 1)}
+                disabled={currentIdx === 0 || !config.allowBackNavigation}
+              >
+                ← <span className="nav-label">Previous</span>
+              </button>
+              <button
+                className="btn btn-ghost"
+                onClick={() => goTo(currentIdx + 1)}
+                disabled={currentIdx >= questions.length - 1}
+              >
+                <span className="nav-label">Next</span> →
+              </button>
+            </div>
           </div>
         </div>
 
@@ -472,11 +476,11 @@ export default function ExamRunner() {
                   style={{
                     background:
                       l.cls === 'answered'
-                        ? 'var(--green)'
+                        ? 'var(--green-fill)'
                         : l.cls === 'not-answered'
-                        ? 'var(--red)'
+                        ? 'var(--red-fill)'
                         : l.cls.startsWith('marked') || l.cls === 'answered-marked'
-                        ? 'var(--purple)'
+                        ? 'var(--purple-fill)'
                         : 'var(--surface-2)',
                   }}
                 />

@@ -1,0 +1,28 @@
+# Netlify hosts the client only. The API runs separately (see render.yaml).
+#
+# Routing lives in client/public/_redirects, which is copied into the build, so
+# there is one place to look for it rather than two.
+
+[build]
+  # Netlify installs and builds inside this folder.
+  base = "client"
+  command = "npm run build"
+  # Relative to base, so this is client/dist.
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # Set VITE_API_URL to your Render URL in the Netlify dashboard
+  # (Site configuration -> Environment variables), not here, so the two
+  # deployments are not wired together in the repository.
+
+[[headers]]
+  # Vite fingerprints these filenames, so they can never change meaning.
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"

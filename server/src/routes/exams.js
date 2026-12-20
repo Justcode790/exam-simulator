@@ -2,6 +2,7 @@ import express from 'express';
 import multer from 'multer';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import Exam from '../models/Exam.js';
 import Question from '../models/Question.js';
 import Attempt from '../models/Attempt.js';
@@ -10,7 +11,10 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 
 const router = express.Router();
 
-const uploadDir = path.resolve('uploads');
+// Anchored to the server directory rather than the working directory.
+const uploadDir =
+  process.env.UPLOAD_DIR ||
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../uploads');
 fs.mkdirSync(uploadDir, { recursive: true });
 
 const upload = multer({
@@ -46,14 +50,21 @@ router.post(
 
     let papers;
     let report;
-    if (isText) {
-      const content = await fs.promises.readFile(req.file.path, 'utf8');
-      ({ papers, report } = await ingestText(content));
-    } else {
-      const buffer = await fs.promises.readFile(req.file.path);
-      ({ papers, report } = await ingestPdf(buffer, {
-        ocrLangs: process.env.OCR_LANGS || 'eng',
-      }));
+    try {
+      if (isText) {
+        const content = await fs.promises.readFile(req.file.path, 'utf8');
+        ({ papers, report } = await ingestText(content));
+      } else {
+        const buffer = await fs.promises.readFile(req.file.path);
+        ({ papers, report } = await ingestPdf(buffer, {
+          ocrLangs: process.env.OCR_LANGS || 'eng',
+        }));
+      }
+    } finally {
+      // The questions now live in the database and the file is not read again.
+      // Hosts like Render give a container a disk that is wiped on every
+      // deploy, so keeping the upload would only fill it up until then.
+      await fs.promises.rm(req.file.path, { force: true }).catch(() => {});
     }
 
     if (!papers.length) {

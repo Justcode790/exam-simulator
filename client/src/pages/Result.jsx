@@ -5,13 +5,7 @@ import {
   ScatterChart, Scatter, ZAxis, Legend, PieChart, Pie,
 } from 'recharts';
 import { api, formatDuration } from '../api.js';
-
-const QUADRANT_COLOURS = {
-  'Fast & correct': '#16864c',
-  'Slow & correct': '#1f5fd0',
-  'Fast & wrong': '#a66400',
-  'Slow & wrong': '#c42b35',
-};
+import { useChartTheme } from '../theme.js';
 
 const FILTERS = [
   { key: 'all', label: 'All' },
@@ -26,6 +20,7 @@ export default function Result() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all');
+  const chart = useChartTheme();
   const [openQuestion, setOpenQuestion] = useState(null);
 
   useEffect(() => {
@@ -76,6 +71,7 @@ export default function Result() {
   }
 
   const { summary, sections, speed, mistakes, missed, whatIf, recommendations, byDifficulty, byTopic } = result;
+  const quadrantColour = chart.quadrant;
 
   const scatterData = result.questions
     .filter((r) => r.answered && r.isCorrect !== null)
@@ -146,20 +142,20 @@ export default function Result() {
         <div style={{ height: 260, marginBottom: 14 }}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={sections} margin={{ top: 6, right: 8, left: -18, bottom: 4 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e7ecf2" vertical={false} />
-              <XAxis dataKey="name" tick={{ fontSize: 11 }} interval={0} tickFormatter={(v) => (v.length > 18 ? `${v.slice(0, 17)}…` : v)} />
+              <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} vertical={false} />
+              <XAxis dataKey="name" tick={{ fontSize: 11, fill: chart.axis }} interval={0} tickFormatter={(v) => (v.length > 18 ? `${v.slice(0, 17)}…` : v)} />
               <YAxis
-                tick={{ fontSize: 11 }}
+                tick={{ fontSize: 11, fill: chart.axis }}
                 unit="%"
                 domain={[Math.min(0, ...sections.map((s) => s.scoreRate)), 100]}
               />
               <Tooltip
                 formatter={(value, name) => [`${value}%`, name === 'scoreRate' ? 'Marks earned' : 'Accuracy']}
-                contentStyle={{ borderRadius: 8, border: '1px solid #dde3ea', fontSize: 13 }}
+                contentStyle={chart.tooltipStyle}
               />
               <Legend wrapperStyle={{ fontSize: 12 }} formatter={(v) => (v === 'scoreRate' ? 'Marks earned' : 'Accuracy')} />
-              <Bar dataKey="scoreRate" fill="#1f5fd0" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="accuracy" fill="#9db9e8" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="scoreRate" fill={chart.primary} radius={[4, 4, 0, 0]} />
+              <Bar dataKey="accuracy" fill={chart.primarySoft} radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -213,13 +209,13 @@ export default function Result() {
           {speed.quadrants.map((q) => (
             <div key={q.label} style={{ marginBottom: 12 }}>
               <div className="row-between">
-                <strong style={{ color: QUADRANT_COLOURS[q.label] }}>{q.label}</strong>
+                <strong style={{ color: quadrantColour[q.label] }}>{q.label}</strong>
                 <span className="mono small">
                   {q.count} question{q.count === 1 ? '' : 's'} · {formatDuration(q.timeMs)} · {q.marks > 0 ? '+' : ''}{q.marks} marks
                 </span>
               </div>
               <div className="meter" style={{ margin: '4px 0 3px' }}>
-                <span style={{ width: `${q.share}%`, background: QUADRANT_COLOURS[q.label] }} />
+                <span style={{ width: `${q.share}%`, background: quadrantColour[q.label] }} />
               </div>
               <div className="faint small">{q.meaning}</div>
             </div>
@@ -235,27 +231,27 @@ export default function Result() {
           <div style={{ height: 290 }}>
             <ResponsiveContainer width="100%" height="100%">
               <ScatterChart margin={{ top: 10, right: 12, left: -20, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e7ecf2" />
+                <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} />
                 <XAxis
                   type="number" dataKey="seconds" name="Seconds" unit="s"
-                  tick={{ fontSize: 11 }}
+                  tick={{ fontSize: 11, fill: chart.axis }}
                 />
                 <YAxis
                   type="number" dataKey="outcome" name="Outcome" domain={[-0.3, 1.3]}
                   ticks={[0, 1]} tickFormatter={(v) => (v === 1 ? 'Right' : 'Wrong')}
-                  tick={{ fontSize: 11 }} width={58}
+                  tick={{ fontSize: 11, fill: chart.axis }} width={58}
                 />
                 <ZAxis range={[46, 46]} />
                 <Tooltip
                   cursor={{ strokeDasharray: '3 3' }}
-                  contentStyle={{ borderRadius: 8, border: '1px solid #dde3ea', fontSize: 13 }}
+                  contentStyle={chart.tooltipStyle}
                   formatter={(value, name) =>
                     name === 'Outcome' ? [value === 1 ? 'Right' : 'Wrong', 'Result'] : [`${value}s`, 'Time']
                   }
                   labelFormatter={() => ''}
                 />
-                <Scatter data={scatterData.filter((d) => d.outcome === 1)} fill="#16864c" />
-                <Scatter data={scatterData.filter((d) => d.outcome === 0)} fill="#c42b35" />
+                <Scatter data={scatterData.filter((d) => d.outcome === 1)} fill={chart.green} />
+                <Scatter data={scatterData.filter((d) => d.outcome === 0)} fill={chart.red} />
               </ScatterChart>
             </ResponsiveContainer>
           </div>
@@ -363,10 +359,10 @@ export default function Result() {
                       innerRadius={52} outerRadius={82} paddingAngle={3}
                     >
                       {byDifficulty.map((d, i) => (
-                        <Cell key={d.difficulty} fill={['#16864c', '#1f5fd0', '#c42b35'][i % 3]} />
+                        <Cell key={d.difficulty} fill={chart.series[i % chart.series.length]} />
                       ))}
                     </Pie>
-                    <Tooltip contentStyle={{ borderRadius: 8, border: '1px solid #dde3ea', fontSize: 13 }} />
+                    <Tooltip contentStyle={chart.tooltipStyle} />
                     <Legend wrapperStyle={{ fontSize: 12 }} />
                   </PieChart>
                 </ResponsiveContainer>

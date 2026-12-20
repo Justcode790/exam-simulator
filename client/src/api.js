@@ -1,4 +1,18 @@
-const BASE = '/api';
+/*
+ * Where the API lives.
+ *
+ * Unset (the default): '/api' — a relative path, so the browser asks whichever
+ * origin served the page. That is the single-service setup, and no CORS is
+ * involved because nothing is cross-origin.
+ *
+ * Set (client on Netlify, API on Render): the full origin of the API. Requests
+ * are then genuinely cross-origin, and the API must name this site in its
+ * CLIENT_ORIGIN for the browser to allow them.
+ *
+ * Vite inlines this at build time, so changing it means rebuilding.
+ */
+const API_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+const BASE = `${API_URL}/api`;
 
 async function request(path, { method = 'GET', body, isForm } = {}) {
   const init = { method, headers: {} };

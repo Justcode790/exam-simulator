@@ -1,0 +1,30 @@
+# Render blueprint: the API only. The client is hosted on Netlify
+# (see netlify.toml), so nothing here builds or serves the front end.
+#
+# To run both from this one service instead, change buildCommand to
+# "npm run build" and drop CLIENT_ORIGIN: the server then serves client/dist
+# itself and no CORS is involved.
+services:
+  - type: web
+    name: mock-test-studio-api
+    runtime: node
+    plan: free
+    buildCommand: npm run build:api
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Your MongoDB Atlas connection string. sync:false keeps it out of the
+      # repository - paste it in the Render dashboard.
+      - key: MONGODB_URI
+        sync: false
+      # The Netlify site allowed to call this API, e.g.
+      # https://mock-test-studio.netlify.app  (no trailing slash).
+      # Comma-separate if there is more than one. Deploy previews of a listed
+      # site are allowed automatically.
+      - key: CLIENT_ORIGIN
+        sync: false
+      # Tesseract language packs for scanned PDFs, e.g. "eng" or "eng+hin".
+      - key: OCR_LANGS
+        value: eng

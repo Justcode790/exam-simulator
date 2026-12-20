@@ -255,19 +255,111 @@ function parseOptionBlock(lines) {
  * Answer keys printed as a separate table
  * ------------------------------------------------------------------ */
 
+/** A line that is nothing but the words introducing an answer key. */
+const KEY_BLOCK_HEADER_RE =
+  /^(?:answers?|answer\s*keys?|keys?|solutions?)\s*(?:\([^)]*\))?\s*[:.\-]?\s*$/i;
+
+/** A line that is one "number -> option" pair and nothing else, e.g. "76. A". */
+const PURE_KEY_LINE_RE = /^\s*(\d{1,3})\s*[-.):\]]\s*\(?\s*([A-Da-d1-4])\s*\)?\s*$/;
+
+const KEY_PAIR_RE = /\b(\d{1,3})\s*[-.:)]\s*\(?\s*([A-Da-d1-4])\s*\)?(?![\w])/g;
+
+/**
+ * Is this line a run of "number - option" pairs rather than prose?
+ *
+ * Judged by how much of the line the pairs account for, not by how many there
+ * are: a key can be as short as "7-B 8-B", while a sentence mentioning
+ * "1947-B" should never be mistaken for one.
+ */
+function looksLikeAnswerKeyLine(text) {
+  const t = text.trim();
+
+  // A line of options is never a key, however much it resembles one:
+  // sentence-ordering questions have options such as "(A) 2-1-4-3-5".
+  // Only a letter marker rules a line out, since a key is itself commonly
+  // written "1. (a) 2. (c)".
+  if (/^\(?\s*[A-Da-d]\s*[).\]]/.test(t)) return null;
+
+  const pairs = [...t.matchAll(KEY_PAIR_RE)];
+  if (!pairs.length) return null;
+
+  // A key lists its questions in ascending order; a sequence of steps does not.
+  const numbers = pairs.map((m) => parseInt(m[1], 10));
+  const ascending = numbers.every((n, i) => i === 0 || n > numbers[i - 1]);
+  if (!ascending) return null;
+
+  const matchedChars = pairs.reduce((n, m) => n + m[0].replace(/\s/g, '').length, 0);
+  const lineChars = t.replace(/\s/g, '').length;
+  const coverage = lineChars ? matchedChars / lineChars : 0;
+
+  // Two pairs are enough when they account for nearly the whole line, but a
+  // single pair never is: "3.14)" would otherwise read as question 3, answer 1.
+  if (pairs.length >= 3 || (pairs.length >= 2 && coverage >= 0.6)) return pairs;
+  return null;
+}
+
+/**
+ * Find answer keys written one per line:
+ *
+ *   ANSWER KEY
+ *   01. D
+ *   02. B
+ *
+ * A single such line is indistinguishable from a question whose text is
+ * missing, so only a run of them counts. The lines are reported back so the
+ * question walker can skip them instead of reading them as more options.
+ *
+ * @returns {{map: Map<number,string>, skip: Set<number>}}
+ */
+function extractPerLineKeys(lines) {
+  const map = new Map();
+  const skip = new Set();
+  const MIN_RUN = 5;
+
+  let run = [];
+  const flush = () => {
+    if (run.length >= MIN_RUN) {
+      for (const entry of run) {
+        if (!map.has(entry.number)) map.set(entry.number, entry.key);
+        skip.add(entry.index);
+      }
+    }
+    run = [];
+  };
+
+  lines.forEach((line, index) => {
+    const text = line.text.trim();
+
+    const m = text.match(PURE_KEY_LINE_RE);
+    if (m) {
+      const key = normaliseKey(m[2]);
+      const number = parseInt(m[1], 10);
+      if (key && number >= 1 && number <= 500) {
+        run.push({ index, number, key });
+        return;
+      }
+    }
+
+    // A heading sitting inside the block should not break the run.
+    if (KEY_BLOCK_HEADER_RE.test(text)) return;
+    flush();
+  });
+  flush();
+
+  return { map, skip };
+}
+
 /**
  * Some papers list answers only in a block at the end, as "1-(a) 2-(c) 3-(b)".
  * Returns a Map of question number -> option key.
  */
 export function extractAnswerKeyMap(lines) {
   const map = new Map();
-  const re = /\b(\d{1,3})\s*[-.:)]\s*\(?\s*([A-Da-d1-4])\s*\)?(?![\w])/g;
 
   for (const line of lines) {
     const text = typeof line === 'string' ? line : line.text;
-    // Require several pairs on one line so prose is not mistaken for a key.
-    const pairs = [...text.matchAll(re)];
-    if (pairs.length < 3) continue;
+    const pairs = looksLikeAnswerKeyLine(text);
+    if (!pairs) continue;
     for (const p of pairs) {
       const n = parseInt(p[1], 10);
       const key = normaliseKey(p[2]);
@@ -368,17 +460,42 @@ function findCandidates(lines) {
     candidates.push({ index, number: parseInt(m[1], 10), rest: m[2] || '' });
   });
 
-  candidates.forEach((cand, i) => {
-    const until = i + 1 < candidates.length ? candidates[i + 1].index : lines.length;
+  const countEvidence = (from, to) => {
     let markers = 0;
     let hasAnswer = false;
-    for (let j = cand.index; j < until; j++) {
+    for (let j = from; j < to; j++) {
       const text = lines[j].text.trim();
       if (ANS_RE.test(text)) hasAnswer = true;
-      const found = text.match(/\(\s*[A-Da-d1-4]\s*\)/g);
+      const found = text.match(/\(\s*[A-Da-d1-4]\s*\)|^\s*\*?\s*[A-Da-d1-4]\s*[).\]]\s+\S/g);
       if (found) markers += found.length;
     }
-    cand.looksComplete = markers >= 2 || hasAnswer;
+    return markers >= 2 || hasAnswer;
+  };
+
+  const MAX_LOOKAHEAD = 60;
+
+  candidates.forEach((cand, i) => {
+    const nextIndex = i + 1 < candidates.length ? candidates[i + 1].index : lines.length;
+
+    // Tight: only as far as the very next candidate. Used for risky,
+    // out-of-sequence starts, where a false positive is costly.
+    cand.looksComplete = countEvidence(cand.index, nextIndex);
+
+    // Extended: as far as the next candidate that continues the numbering.
+    // A question often contains a numbered list of its own, which would
+    // otherwise cut the window short and hide the question's real options.
+    let boundary = null;
+    for (let k = i + 1; k < candidates.length; k++) {
+      if (candidates[k].number === cand.number + 1) {
+        boundary = candidates[k].index;
+        break;
+      }
+      if (candidates[k].number > cand.number && boundary === null) boundary = candidates[k].index;
+    }
+    if (boundary === null) boundary = lines.length;
+    boundary = Math.min(boundary, cand.index + MAX_LOOKAHEAD);
+
+    cand.looksCompleteInSequence = countEvidence(cand.index, Math.max(boundary, nextIndex));
   });
 
   return candidates;
@@ -400,6 +517,10 @@ export function parseDocument(pages, { source = 'pdf' } = {}) {
   }
 
   const answerKeyMap = extractAnswerKeyMap(lines);
+  const perLine = extractPerLineKeys(lines);
+  for (const [n, k] of perLine.map) if (!answerKeyMap.has(n)) answerKeyMap.set(n, k);
+  const keyLineIndexes = perLine.skip;
+
   if (answerKeyMap.size) {
     notes.push(`Found a separate answer key covering ${answerKeyMap.size} questions.`);
   }
@@ -415,7 +536,7 @@ export function parseDocument(pages, { source = 'pdf' } = {}) {
   });
   // A PDF holding one set has no such header, or only the one on its title page.
   const useHeaders = headers.length >= 2;
-  if (useHeaders) notes.push(`Detected ${headers.length} papers in this PDF.`);
+
 
   const sectionMarks = [];
   const papers = [];
@@ -447,6 +568,14 @@ export function parseDocument(pages, { source = 'pdf' } = {}) {
   lines.forEach((line, index) => {
     const text = line.text.trim();
     if (isNoise(text)) return;
+    if (keyLineIndexes.has(index)) return; // part of the answer key block
+
+    // An answer key at the foot of the paper ends the last question; without
+    // this its lines would be read as more option text.
+    if (KEY_BLOCK_HEADER_RE.test(text) || looksLikeAnswerKeyLine(text)) {
+      closeQuestion();
+      return;
+    }
 
     const section = detectSectionHeader(text);
     if (section) {
@@ -470,11 +599,17 @@ export function parseDocument(pages, { source = 'pdf' } = {}) {
       let accept = false;
       let rollover = false;
 
-      if (startsNewPaper && cand.looksComplete) {
+      // Options (or an answer) must follow, whatever the number says. Papers
+      // and transcriptions carry numbered prose of their own - an
+      // "Instructions:" list, or a numbered clause inside a question - and
+      // those read as question 1, 2, 3 without this check.
+      if (!cand.looksComplete && !cand.looksCompleteInSequence) {
+        // fall through to body text
+      } else if (startsNewPaper && cand.looksComplete) {
         accept = true;
         rollover = true;
       } else if (n === expected) {
-        accept = true;
+        accept = cand.looksCompleteInSequence;
       } else if (!useHeaders && n === 1 && expected > 40 && cand.looksComplete) {
         // No headers to go by: a reset back to 1 marks the next set.
         accept = true;
@@ -547,6 +682,7 @@ export function parseDocument(pages, { source = 'pdf' } = {}) {
 
   const kept = papers.filter((p) => p.questions.length);
   assignSections(kept, sectionMarks);
+  if (kept.length > 1) notes.unshift(`Found ${kept.length} separate papers in this file.`);
 
   return { papers: kept, notes: [...new Set(notes)] };
 }

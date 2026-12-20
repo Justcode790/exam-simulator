@@ -1,0 +1,10 @@
+# Netlify: send every path to the app so client-side routing survives a refresh.
+#
+# Without this, opening or reloading a deep link such as
+# /attempt/<id>/result asks Netlify for a file that does not exist and gets a
+# 404. The 200 (rather than 301) serves index.html while keeping the URL, so
+# React Router still sees the real path and renders the right page.
+#
+# Anything in client/public is copied into the build as-is, so this file ends
+# up at the root of what Netlify publishes.
+/*    /index.html   200
