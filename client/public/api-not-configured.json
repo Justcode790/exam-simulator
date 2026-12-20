@@ -1,0 +1,3 @@
+{
+  "error": "This site was built without VITE_API_URL, so it has no API to talk to. Set VITE_API_URL to your Render URL in Netlify (Site configuration -> Environment variables), then trigger a new deploy - Vite reads the value at build time, and changing it does not rebuild the site on its own."
+}

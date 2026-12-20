@@ -267,8 +267,19 @@ Netlify has given you one.
 |---|---|
 | `VITE_API_URL` | your Render URL, e.g. `https://mock-test-studio-api.onrender.com` — **no trailing slash** |
 
-Vite inlines this **at build time**, not run time. Changing it means triggering a fresh deploy;
-editing it and reloading the page does nothing.
+> **Vite inlines this at build time, and Netlify does not rebuild when you change an environment
+> variable.** Setting `VITE_API_URL` on an already-deployed site changes nothing until you deploy
+> again: *Deploys → Trigger deploy → Clear cache and deploy site*. A site built before the variable
+> existed falls back to a relative `/api` and asks Netlify for the API instead of Render.
+>
+> To check which one is live, look for your Render host in the deployed bundle:
+>
+> ```bash
+> curl -s https://<your-site>.netlify.app/ | grep -oE '/assets/[^"]+\.js'
+> curl -s https://<your-site>.netlify.app/assets/<that-file> | grep -c onrender
+> ```
+>
+> `0` means the variable was not set for that build.
 
 **3. In Atlas, Network Access → allow `0.0.0.0/0`.** Render's free plan has no fixed outbound IP
 addresses, so there is nothing narrower to allow-list. Keep a strong database password, because this
@@ -295,6 +306,18 @@ domain is refused.
 `200`. Without it, opening or refreshing `/attempt/<id>/result` asks Netlify for a file that does not
 exist and gets a 404. Anything in `client/public` is copied into the build as-is, so the rule travels
 with the deploy rather than living in the dashboard.
+
+One rule sits in front of that catch-all:
+
+```
+/api/*    /api-not-configured.json   404
+```
+
+`/api` is not this site's to serve — the API is on Render. A request only reaches Netlify when the
+build had no `VITE_API_URL`. Without this rule the catch-all would answer with `index.html` and a
+`200`, the client would try to parse a web page as JSON, and the error on screen would point
+anywhere but the real cause. Instead you get a 404 whose body says exactly what is wrong. The client
+recognises an HTML response too, and says the same thing.
 
 ### One service serving both (simpler, no CORS at all)
 
@@ -362,7 +385,8 @@ server/
     models/        Exam, Question, Attempt
 client/
   public/
-    _redirects      SPA fallback, so deep links survive a refresh on Netlify
+    _redirects      SPA fallback, plus a loud 404 for /api if VITE_API_URL is missing
+    api-not-configured.json
   .env.example      VITE_API_URL, when the API is hosted separately
   src/
     theme.js        day/night tokens, and the chart palette for each

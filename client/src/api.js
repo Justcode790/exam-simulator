@@ -26,11 +26,24 @@ async function request(path, { method = 'GET', body, isForm } = {}) {
 
   const res = await fetch(`${BASE}${path}`, init);
   const text = await res.text();
+
   let data = null;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {
-    data = { error: text };
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      /*
+        Not JSON. Nearly always this means the request never reached the API:
+        the client is asking its own origin for /api because it was built
+        without VITE_API_URL, and the host answered with the app's index.html.
+        Say that, rather than showing a page of HTML as an error message.
+      */
+      data = {
+        error: /^\s*<(!doctype|html)/i.test(text)
+          ? 'Got a web page instead of data from the API. If this site is deployed separately from the API, it was probably built without VITE_API_URL set — set it and deploy again.'
+          : `The API returned something unreadable: ${text.slice(0, 120)}`,
+      };
+    }
   }
 
   if (!res.ok) throw new Error(data?.error || `Request failed (${res.status})`);
