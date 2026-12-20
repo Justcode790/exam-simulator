@@ -1,0 +1,71 @@
+const BASE = '/api';
+
+async function request(path, { method = 'GET', body, isForm } = {}) {
+  const init = { method, headers: {} };
+  if (body !== undefined) {
+    if (isForm) init.body = body;
+    else {
+      init.headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(body);
+    }
+  }
+
+  const res = await fetch(`${BASE}${path}`, init);
+  const text = await res.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = { error: text };
+  }
+
+  if (!res.ok) throw new Error(data?.error || `Request failed (${res.status})`);
+  return data;
+}
+
+export const api = {
+  health: () => request('/health'),
+
+  uploadPaper: (file, title) => {
+    const form = new FormData();
+    form.append('file', file);
+    if (title) form.append('title', title);
+    return request('/exams/upload', { method: 'POST', body: form, isForm: true });
+  },
+
+  listExams: () => request('/exams'),
+  getExam: (id) => request(`/exams/${id}`),
+  updateExam: (id, patch) => request(`/exams/${id}`, { method: 'PATCH', body: patch }),
+  deleteExam: (id) => request(`/exams/${id}`, { method: 'DELETE' }),
+
+  updateQuestion: (id, patch) => request(`/questions/${id}`, { method: 'PATCH', body: patch }),
+  deleteQuestion: (id) => request(`/questions/${id}`, { method: 'DELETE' }),
+
+  startAttempt: (examId, config, candidateName) =>
+    request('/attempts', { method: 'POST', body: { examId, config, candidateName } }),
+  getAttempt: (id) => request(`/attempts/${id}`),
+  saveAttempt: (id, patch) => request(`/attempts/${id}`, { method: 'PATCH', body: patch }),
+  submitAttempt: (id, payload) => request(`/attempts/${id}/submit`, { method: 'POST', body: payload }),
+  listAttempts: (examId) => request(`/attempts${examId ? `?examId=${examId}` : ''}`),
+  deleteAttempt: (id) => request(`/attempts/${id}`, { method: 'DELETE' }),
+
+  progress: () => request('/analytics/progress'),
+};
+
+/** mm:ss or h:mm:ss */
+export function formatClock(milliseconds) {
+  const total = Math.max(0, Math.floor(milliseconds / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+
+/** "3m 20s" */
+export function formatDuration(milliseconds) {
+  const total = Math.round((milliseconds || 0) / 1000);
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return m ? `${m}m ${s}s` : `${s}s`;
+}
