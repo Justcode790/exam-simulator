@@ -8,6 +8,7 @@
     "start": "node src/index.js",
     "test:e2e": "node test/e2e.mjs",
     "test:text": "node test/text.mjs test/sample-questions.txt",
+    "test:history": "node test/history.mjs test/sample-questions.txt",
     "test:prod": "node test/production.mjs",
     "test:cors": "node test/cors.mjs",
     "demo": "node scripts/demo.mjs"

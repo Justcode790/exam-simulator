@@ -3,6 +3,7 @@ import { Routes, Route, NavLink, useLocation } from 'react-router-dom';
 import Library from './pages/Library.jsx';
 import Upload from './pages/Upload.jsx';
 import Review from './pages/Review.jsx';
+import ExamHistory from './pages/ExamHistory.jsx';
 import ExamSetup from './pages/ExamSetup.jsx';
 import ExamRunner from './pages/ExamRunner.jsx';
 import Result from './pages/Result.jsx';
@@ -37,6 +38,7 @@ function Shell() {
         <Route path="/" element={<Library />} />
         <Route path="/upload" element={<Upload />} />
         <Route path="/exam/:examId/review" element={<Review />} />
+        <Route path="/exam/:examId/history" element={<ExamHistory />} />
         <Route path="/exam/:examId/setup" element={<ExamSetup />} />
         <Route path="/attempt/:attemptId/take" element={<ExamRunner />} />
         <Route path="/attempt/:attemptId/result" element={<Result />} />

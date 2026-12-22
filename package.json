@@ -15,6 +15,7 @@
     "dev:client": "npm run dev --prefix client",
     "test:e2e": "npm run test:e2e --prefix server --",
     "test:text": "npm run test:text --prefix server",
+    "test:history": "npm run test:history --prefix server",
     "test:prod": "npm run test:prod --prefix server",
     "test:cors": "npm run test:cors --prefix server",
     "demo": "npm run demo --prefix server --"

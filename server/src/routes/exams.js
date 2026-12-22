@@ -7,6 +7,7 @@ import Exam from '../models/Exam.js';
 import Question from '../models/Question.js';
 import Attempt from '../models/Attempt.js';
 import { ingestPdf, ingestText } from '../services/ingest.js';
+import { buildHistory } from '../services/levels.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 const router = express.Router();
@@ -159,19 +160,123 @@ router.get(
     ]);
     const countMap = new Map(counts.map((c) => [String(c._id), c]));
 
-    const attempts = await Attempt.aggregate([
-      { $match: { exam: { $in: ids }, status: 'submitted' } },
-      { $group: { _id: '$exam', attempts: { $sum: 1 }, best: { $max: '$result.summary.score' } } },
-    ]);
-    const attemptMap = new Map(attempts.map((a) => [String(a._id), a]));
+    /*
+      Every submitted attempt on these papers, so each card can show not just
+      how many times the paper was taken but the level earned on it. Only the
+      summary is read back - the per-question rows in result are not needed
+      here and are much the larger half of the document.
+    */
+    const attempts = await Attempt.find(
+      { exam: { $in: ids }, status: 'submitted' },
+      {
+        exam: 1,
+        status: 1,
+        startedAt: 1,
+        submittedAt: 1,
+        durationUsedMs: 1,
+        config: 1,
+        'result.summary': 1,
+        'result.sections': 1,
+      }
+    ).lean();
+
+    const byExam = new Map(ids.map((id) => [String(id), []]));
+    for (const a of attempts) byExam.get(String(a.exam))?.push(a);
+
+    const attemptMap = new Map();
+    for (const [examId, list] of byExam) {
+      if (!list.length) continue;
+      const { rows, totals, level } = buildHistory(list);
+      attemptMap.set(examId, {
+        attempts: totals.attempts,
+        best: totals.bestScore,
+        bestPercentage: totals.bestPercentage,
+        latestPercentage: totals.latestPercentage,
+        averagePercentage: totals.averagePercentage,
+        improvement: totals.improvement,
+        lastTakenAt: rows[rows.length - 1]?.submittedAt || null,
+        xp: level.xp,
+        level: level.level,
+        levelName: level.name,
+        xpForNext: level.xpForNext,
+        progressPct: level.progressPct,
+      });
+    }
 
     res.json(
       exams.map((e) => ({
         ...e,
         stats: countMap.get(String(e._id)) || { total: 0, needsReview: 0, withAnswers: 0 },
-        attemptStats: attemptMap.get(String(e._id)) || { attempts: 0, best: null },
+        attemptStats: attemptMap.get(String(e._id)) || {
+          attempts: 0,
+          best: null,
+          bestPercentage: null,
+          latestPercentage: null,
+          averagePercentage: null,
+          improvement: 0,
+          lastTakenAt: null,
+          xp: 0,
+          level: 1,
+          levelName: 'Beginner',
+          xpForNext: 100,
+          progressPct: 0,
+        },
       }))
     );
+  })
+);
+
+/**
+ * GET /api/exams/:id/history
+ *
+ * Every sitting of one paper: the marks each time, how they moved, the XP and
+ * level earned from them, and the milestones still to reach.
+ */
+router.get(
+  '/:id/history',
+  asyncHandler(async (req, res) => {
+    const exam = await Exam.findById(req.params.id, {
+      title: 1,
+      examType: 1,
+      sections: 1,
+      totalDurationMin: 1,
+      createdAt: 1,
+    }).lean();
+    if (!exam) return res.status(404).json({ error: 'Exam not found.' });
+
+    const totalQuestions = await Question.countDocuments({ exam: exam._id });
+
+    const attempts = await Attempt.find(
+      { exam: exam._id },
+      {
+        exam: 1,
+        status: 1,
+        startedAt: 1,
+        submittedAt: 1,
+        durationUsedMs: 1,
+        config: 1,
+        'result.summary': 1,
+        'result.sections': 1,
+      }
+    ).lean();
+
+    const { rows, totals, level, levelUps, badges } = buildHistory(attempts);
+
+    // Started but never submitted: worth showing so they can be resumed or cleared.
+    const unfinished = attempts
+      .filter((a) => a.status === 'in-progress')
+      .sort((a, b) => new Date(b.startedAt) - new Date(a.startedAt))
+      .map((a) => ({ attemptId: a._id, startedAt: a.startedAt }));
+
+    res.json({
+      exam: { ...exam, totalQuestions },
+      attempts: rows,
+      unfinished,
+      totals,
+      level,
+      levelUps,
+      badges,
+    });
   })
 );
 

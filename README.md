@@ -31,6 +31,13 @@ before you confirm. Progress saves every 15 seconds, so a refresh will not cost 
 your choice. The toggle sits in the top bar and inside the exam screen, so you can switch during a
 late-night paper without leaving it.
 
+**Each paper keeps its own record.** Once you have sat a paper, its card gains a **History &
+marks** option: every sitting with the marks, what changed since the attempt before, accuracy, time
+and marks lost to negative marking — plus a level built from those attempts. XP comes from the
+score, accuracy, finishing the paper, staying clear of negative marking and beating your own best,
+so re-sitting a paper you have already seen still moves you up, as long as you do it better. There
+are twelve milestones to clear per paper, from a first sitting to the 90 club.
+
 **The analysis is the point.** Per section and overall: score, accuracy, attempt rate, marks lost to
 negative marking, time per question. Then the parts that actually change your next score:
 
@@ -116,7 +123,9 @@ Open <http://localhost:5173>.
 4. **Sit the paper** — keyboard-free, same shape as the real interface.
 5. **Result** — the full analysis, including a row per question you can click to see the correct
    answer and explanation.
-6. **My Progress** — how you are moving across every attempt.
+6. **History & marks** — on the card of any paper you have sat: every attempt on that one paper,
+   how the marks moved, and the level it has earned you.
+7. **My Progress** — how you are moving across every attempt, all papers together.
 
 The **Day/Night** button in the top bar switches the theme, and there is one inside the exam screen
 too. Until you press it the app follows your operating system.
@@ -381,6 +390,7 @@ server/
       parser.js    lines -> papers, sections, questions, answer keys
       ingest.js    the upload pipeline
       result.js    scoring and the whole analysis
+      levels.js    XP, levels and milestones from a paper's attempts
     routes/        exams, questions, attempts, analytics
     models/        Exam, Question, Attempt
 client/
@@ -397,6 +407,7 @@ client/
       ExamSetup.jsx   set the clock and the marking
       ExamRunner.jsx  the exam environment
       Result.jsx      score and analysis
+      ExamHistory.jsx one paper's attempts, marks and level
       Progress.jsx    trends across attempts
 ```
 

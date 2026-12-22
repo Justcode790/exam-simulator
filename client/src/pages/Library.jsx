@@ -88,6 +88,11 @@ export default function Library() {
                 </div>
 
                 <div className="row wrap" style={{ gap: 6, marginBottom: 13 }}>
+                  {attemptStats.attempts > 0 && (
+                    <span className="badge badge-purple" title={`${attemptStats.xp} XP earned on this paper`}>
+                      Lv {attemptStats.level} · {attemptStats.levelName}
+                    </span>
+                  )}
                   <span className="badge badge-blue">{stats.total} questions</span>
                   {stats.needsReview > 0 ? (
                     <span className="badge badge-amber">{stats.needsReview} need a look</span>
@@ -117,15 +122,43 @@ export default function Library() {
                 )}
 
                 {attemptStats.attempts > 0 && (
-                  <p className="small muted" style={{ marginBottom: 12 }}>
-                    Taken {attemptStats.attempts}{' '}
-                    {attemptStats.attempts === 1 ? 'time' : 'times'}
-                    {attemptStats.best !== null && ` · best score ${attemptStats.best}`}
-                  </p>
+                  <div className="level-strip">
+                    <div className="row-between small">
+                      <span className="muted">
+                        Taken {attemptStats.attempts}{' '}
+                        {attemptStats.attempts === 1 ? 'time' : 'times'}
+                        {attemptStats.bestPercentage !== null &&
+                          ` · best ${attemptStats.bestPercentage}%`}
+                      </span>
+                      {attemptStats.attempts > 1 && (
+                        <span
+                          className="mono"
+                          style={{
+                            color: attemptStats.improvement >= 0 ? 'var(--green)' : 'var(--red)',
+                          }}
+                        >
+                          {attemptStats.improvement > 0 ? '+' : ''}
+                          {attemptStats.improvement}% since first
+                        </span>
+                      )}
+                    </div>
+                    <div className="meter" style={{ marginTop: 7 }}>
+                      <span style={{ width: `${attemptStats.progressPct}%` }} />
+                    </div>
+                    <div className="faint" style={{ marginTop: 5 }}>
+                      {attemptStats.xp} XP · {attemptStats.xpForNext} more to level{' '}
+                      {attemptStats.level + 1}
+                    </div>
+                  </div>
                 )}
 
                 <div className="row wrap">
                   <Link className="btn btn-primary" to={`/exam/${exam._id}/setup`}>Start test</Link>
+                  {attemptStats.attempts > 0 && (
+                    <Link className="btn" to={`/exam/${exam._id}/history`}>
+                      History &amp; marks
+                    </Link>
+                  )}
                   <Link className="btn" to={`/exam/${exam._id}/review`}>
                     Review questions
                   </Link>

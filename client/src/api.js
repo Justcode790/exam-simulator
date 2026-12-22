@@ -64,6 +64,7 @@ export const api = {
   getExam: (id) => request(`/exams/${id}`),
   updateExam: (id, patch) => request(`/exams/${id}`, { method: 'PATCH', body: patch }),
   deleteExam: (id) => request(`/exams/${id}`, { method: 'DELETE' }),
+  examHistory: (id) => request(`/exams/${id}/history`),
 
   updateQuestion: (id, patch) => request(`/questions/${id}`, { method: 'PATCH', body: patch }),
   deleteQuestion: (id) => request(`/questions/${id}`, { method: 'DELETE' }),
